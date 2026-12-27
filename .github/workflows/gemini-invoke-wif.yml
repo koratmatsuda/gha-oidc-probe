@@ -1,0 +1,15 @@
+name: "Gemini Invoke via plaidev reusable (WIF probe)"
+
+on:
+  workflow_dispatch:
+
+jobs:
+  gemini-invoke:
+    permissions:
+      contents: read
+      id-token: write
+      issues: write
+      pull-requests: write
+    uses: plaidev/run-gemini-cli/.github/workflows/gemini-invoke.yml@main
+    with:
+      additional_context: 'WIF attribute-condition probe: caller koratmatsuda/gha-oidc-probe calls plaidev/run-gemini-cli reusable workflow via workflow_call'
