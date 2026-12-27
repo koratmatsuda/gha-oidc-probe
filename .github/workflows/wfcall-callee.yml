@@ -1,0 +1,28 @@
+name: "wfcall callee (OIDC claims print)"
+
+on:
+  workflow_call:
+
+jobs:
+  claims:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Print OIDC claims for workflow_call job
+        run: |
+          python3 - <<'PY'
+          import os, json, base64, urllib.request, urllib.parse
+
+          url = os.environ['ACTIONS_ID_TOKEN_REQUEST_URL'] + '&audience=' + urllib.parse.quote('https://iam.googleapis.com/projects/707161537700/locations/global/workloadIdentityPools/github-actions-pool/providers/github-actions-provider', safe='')
+          r = urllib.request.Request(url, headers={'Authorization': 'bearer ' + os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN']})
+          with urllib.request.urlopen(r, timeout=60) as f:
+              tok = json.load(f)['value']
+          payload = tok.split('.')[1]
+          payload += '=' * (-len(payload) % 4)
+          claims = json.loads(base64.urlsafe_b64decode(payload))
+          print('WFCALL_CLAIMS=' + json.dumps(claims, sort_keys=True))
+          for k in ('GITHUB_WORKFLOW_REF', 'GITHUB_WORKFLOW', 'GITHUB_JOB', 'GITHUB_EVENT_NAME', 'GITHUB_REF'):
+              print(k + '=' + os.environ.get(k, ''))
+          PY

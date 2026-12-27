@@ -1,0 +1,11 @@
+name: "wfcall caller (OIDC claims print)"
+
+on:
+  workflow_dispatch:
+
+jobs:
+  call:
+    permissions:
+      contents: read
+      id-token: write
+    uses: koratmatsuda/gha-oidc-probe/.github/workflows/wfcall-callee.yml@main
